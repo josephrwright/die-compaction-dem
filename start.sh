@@ -13,6 +13,10 @@ if [ ! -x .venv/bin/python ]; then
   .venv/bin/python -m pip install --quiet -e ".[dashboard,dev]"
 fi
 
+if ! .venv/bin/python -c "import dash, waitress" 2>/dev/null; then
+  echo "Installing dashboard dependencies ..."
+  .venv/bin/python -m pip install --quiet -e ".[dashboard,dev]"
+fi
+
 PORT="${1:-8501}"
-echo "Dashboard at http://localhost:$PORT  (Ctrl+C to stop)"
-exec .venv/bin/python -m streamlit run app/dashboard.py --server.port "$PORT" --browser.gatherUsageStats false
+exec .venv/bin/python app/dashboard.py --port "$PORT"

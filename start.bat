@@ -11,10 +11,10 @@ if not exist ".venv\Scripts\python.exe" (
   ".venv\Scripts\python.exe" -m pip install --quiet -e ".[dashboard,dev]" || goto :fail
 )
 
+".venv\Scripts\python.exe" -c "import dash, waitress" 2>nul || ".venv\Scripts\python.exe" -m pip install --quiet -e ".[dashboard,dev]"
 set PORT=%1
 if "%PORT%"=="" set PORT=8501
-echo Dashboard at http://localhost:%PORT%  (Ctrl+C to stop)
-".venv\Scripts\python.exe" -m streamlit run app\dashboard.py --server.port %PORT% --browser.gatherUsageStats false
+".venv\Scripts\python.exe" app\dashboard.py --port %PORT%
 exit /b 0
 
 :fail

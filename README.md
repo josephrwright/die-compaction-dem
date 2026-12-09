@@ -1,7 +1,9 @@
 # die-compaction-dem
 
 Generate LIGGGHTS input files for DEM **die filling** and **die compaction** of powders
-from one configuration file, with a dashboard to set the case up and see it before you run.
+from one configuration file, with a dashboard to set the case up and see it before you run:
+a 3D view of the die, the particle size distribution (frequency + cumulative %), a simulated
+micrograph of particles drawn from that distribution, and the compaction plan.
 
 ```
 case.yaml ──► diegen ──► in.powder_fill_die   (part 1: insert powder, settle, write restart)
@@ -35,7 +37,7 @@ your generated `cases/` and LIGGGHTS output are ignored by git and never touched
 ```bash
 pip install -e ".[dashboard,dev]"
 
-streamlit run app/dashboard.py                 # dashboard: set parameters, view, download a case .zip
+python app/dashboard.py                        # dashboard at http://localhost:8501
 diegen check configs/reference_normal_300mg.yaml   # derived values, warnings, errors
 diegen generate configs/reference_normal_300mg.yaml -o cases/ref
 cd cases/ref && lmp -in in.powder_fill_die && lmp -in in.compact_die
@@ -97,7 +99,7 @@ Run the smoke-test configs on your build before production runs.
 ## Repository layout
 
 ```
-app/dashboard.py          Streamlit dashboard
+app/dashboard.py          Dash dashboard (figures in app/figures.py)
 src/diegen/               config, PSD, meshes, checks, templates (Jinja2), CLI
 configs/                  example cases
 reference/original/       the hand-written scripts and die mesh this project started from
@@ -107,6 +109,6 @@ tests/                    pytest (generator + headless dashboard)
 
 ## Development
 
-`pytest -q` runs the tests; CI runs them and generates every example config on each push.
+`pytest -q` runs the tests (including the dashboard callbacks, headless); CI runs them and generates every example config on each push.
 Change script content in `src/diegen/templates/*.j2`. Add new parameters to `config.py`,
 then `plan.py` (checks), the templates and the dashboard.
