@@ -27,6 +27,13 @@ cd die-compaction-dem
 ./update.sh         # Windows: update.bat  - pull the latest from GitHub and refresh dependencies
 ```
 
+On **Windows** you need [Git for Windows](https://git-scm.com/download/win) and Python 3.10+ from python.org.
+The `.bat` scripts find Python even when it is not on PATH (the `py` launcher, `python`, or the standard
+install folder `%LOCALAPPDATA%\Programs\Python\Python3xx`). To force one, point `PYTHON` at the real
+`python.exe` (a Start-menu `.lnk` shortcut will not work): `set PYTHON=C:\...\python.exe` then `start.bat`.
+A folder downloaded as a ZIP cannot be updated; clone it with git instead.
+Under **WSL**, use the `.sh` scripts from a WSL terminal (clone into your Linux home, not `/mnt/c`).
+
 Both scripts keep their own Python environment in `.venv/` (created on first run; needs Python 3.10+).
 `update` stops without changing anything if you have uncommitted edits to tracked files;
 your generated `cases/` and LIGGGHTS output are ignored by git and never touched.
