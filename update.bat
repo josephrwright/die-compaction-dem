@@ -1,8 +1,17 @@
 @echo off
 rem Sync this folder with the GitHub repo and refresh the Python environment.
+rem Your settings in local.cfg are never touched (new settings are appended).
 rem Usage: double-click update.bat, or run it from a command prompt.
+
+rem git may replace this file while it runs, and cmd re-reads a running batch file
+rem from disk. So run a temporary copy instead; it works on the folder passed to it.
+if /i "%~1"=="--from-temp" goto :run
+copy /y "%~f0" "%TEMP%\diegen-update.bat" >nul
+"%TEMP%\diegen-update.bat" --from-temp "%~dp0"
+
+:run
 setlocal
-cd /d "%~dp0"
+cd /d "%~2"
 call scripts\find_tools.bat
 
 if not defined HAVE_GIT (
@@ -20,7 +29,7 @@ if not exist ".git\" (
   goto :fail
 )
 
-rem Refuse to pull over uncommitted edits to tracked files
+rem Refuse to pull over uncommitted edits to tracked files (local.cfg and cases\ are ignored)
 for /f %%i in ('git status --porcelain --untracked-files=no') do (
   echo You have local changes to tracked files:
   git status --short --untracked-files=no
@@ -35,22 +44,21 @@ git merge --ff-only origin/%BRANCH% || goto :fail
 for /f %%h in ('git rev-parse --short HEAD') do set AFTER=%%h
 if "%BEFORE%"=="%AFTER%" (echo Already up to date: %BRANCH% @ %AFTER%) else (echo Updated %BRANCH%: %BEFORE% -^> %AFTER% & git log --oneline %BEFORE%..%AFTER%)
 
-if not exist ".venv\Scripts\python.exe" (
-  if not defined PYEXE goto :nopython
-  echo Creating Python environment in .venv using %PYEXE% ...
-  %PYEXE% -m venv .venv || goto :fail
-)
-".venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-".venv\Scripts\python.exe" -m pip install --quiet -e ".[dashboard,dev]" || goto :fail
+rem Re-read settings and helpers: the merge may have changed them
+call scripts\find_tools.bat
+if defined PYBAD goto :fail
+call scripts\ensure_venv.bat --reinstall
+if errorlevel 2 goto :nopython
+if errorlevel 1 goto :fail
+".venv\Scripts\python.exe" -m diegen.localcfg --sync
 echo Environment ready. Start the dashboard with start.bat
 pause
 exit /b 0
 
 :nopython
 echo Could not find Python 3.10 or newer.
-echo If it is installed, point to python.exe ^(not the Start-menu shortcut^), e.g.:
-echo   set PYTHON=%%LOCALAPPDATA%%\Programs\Python\Python315\python.exe
-echo   update.bat
+echo Set PYTHON in local.cfg to the full path of python.exe, for example
+echo   PYTHON=C:\Users\%USERNAME%\AppData\Local\Programs\Python\Python313\python.exe
 
 :fail
 echo Update failed.

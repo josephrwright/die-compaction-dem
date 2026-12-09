@@ -1,0 +1,18 @@
+# Local settings for this computer.
+# The start/update scripts copy this file to local.cfg on first run. local.cfg is
+# ignored by git, so updates never overwrite your values; when an update adds a new
+# setting here, update appends it (with its default) to the end of your local.cfg.
+#
+# Format: one KEY=value per line, no spaces around "=", no quotes needed.
+# Lines starting with # are comments. An empty value means "use the default".
+
+# Python 3.10+ used to build this folder's .venv environment. Empty = auto-detect.
+# Must be the python executable itself, not a Start-menu shortcut (.lnk).
+#   Windows:  PYTHON=C:\Users\you\AppData\Local\Programs\Python\Python313\python.exe
+#   WSL/Linux/macOS:  PYTHON=/usr/bin/python3.12
+# Changing it makes start/update rebuild .venv with the new interpreter.
+PYTHON=
+
+# Dashboard address. Use HOST=0.0.0.0 to reach it from other machines on your network.
+PORT=8501
+HOST=127.0.0.1

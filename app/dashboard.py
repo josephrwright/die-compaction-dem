@@ -462,9 +462,11 @@ def download(_z, _y, cfg_yaml):
 
 # --------------------------------------------------------------------------
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="diegen dashboard")
-    ap.add_argument("--port", type=int, default=8501)
-    ap.add_argument("--host", default="127.0.0.1")
+    from diegen import localcfg
+    local = localcfg.load()
+    ap = argparse.ArgumentParser(description="diegen dashboard (defaults from local.cfg)")
+    ap.add_argument("--port", type=int, default=int(local.get("PORT") or 8501))
+    ap.add_argument("--host", default=local.get("HOST") or "127.0.0.1")
     a = ap.parse_args(argv)
     print(f"diegen dashboard: http://localhost:{a.port}  (Ctrl+C to stop)", flush=True)
     try:

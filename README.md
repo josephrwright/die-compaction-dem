@@ -27,11 +27,22 @@ cd die-compaction-dem
 ./update.sh         # Windows: update.bat  - pull the latest from GitHub and refresh dependencies
 ```
 
+### Your local settings: `local.cfg`
+
+The first run copies `local.cfg.example` to **`local.cfg`**: settings for *this* computer. Git ignores it,
+so `update` never overwrites it; when an update adds a new setting, it is appended to your file with its default.
+
+| Key | Meaning |
+|---|---|
+| `PYTHON` | Python 3.10+ used to build `.venv`. Empty = auto-detect. Must be the interpreter itself, e.g. `C:\Users\you\AppData\Local\Programs\Python\Python313\python.exe` (not a Start-menu `.lnk`). Changing it rebuilds `.venv`. |
+| `PORT`, `HOST` | Dashboard address (default `127.0.0.1:8501`). `./start.sh 8600` overrides the port for one run. |
+
+Format: `KEY=value`, no spaces around `=`, no quotes, `#` for comments. Write paths out in full
+(`%VARIABLES%` are not expanded). `python -m diegen.localcfg` prints the effective settings.
+
 On **Windows** you need [Git for Windows](https://git-scm.com/download/win) and Python 3.10+ from python.org.
-The `.bat` scripts find Python even when it is not on PATH (the `py` launcher, `python`, or the standard
-install folder `%LOCALAPPDATA%\Programs\Python\Python3xx`). To force one, point `PYTHON` at the real
-`python.exe` (a Start-menu `.lnk` shortcut will not work): `set PYTHON=C:\...\python.exe` then `start.bat`.
-A folder downloaded as a ZIP cannot be updated; clone it with git instead.
+Without `PYTHON` set, the `.bat` scripts try the `py` launcher, `python`, then the standard install folder
+`%LOCALAPPDATA%\Programs\Python\Python3xx`. A folder downloaded as a ZIP cannot be updated; clone it with git.
 Under **WSL**, use the `.sh` scripts from a WSL terminal (clone into your Linux home, not `/mnt/c`).
 
 Both scripts keep their own Python environment in `.venv/` (created on first run; needs Python 3.10+).
@@ -107,7 +118,8 @@ Run the smoke-test configs on your build before production runs.
 
 ```
 app/dashboard.py          Dash dashboard (figures in app/figures.py)
-src/diegen/               config, PSD, meshes, checks, templates (Jinja2), CLI
+src/diegen/               config, PSD, meshes, checks, templates (Jinja2), CLI, local settings
+scripts/                  helpers shared by start/update (.sh and .bat)
 configs/                  example cases
 reference/original/       the hand-written scripts and die mesh this project started from
 docs/                     notes
@@ -117,5 +129,6 @@ tests/                    pytest (generator + headless dashboard)
 ## Development
 
 `pytest -q` runs the tests (including the dashboard callbacks, headless); CI runs them and generates every example config on each push.
-Change script content in `src/diegen/templates/*.j2`. Add new parameters to `config.py`,
+Change script content in `src/diegen/templates/*.j2`. Per-computer options (paths to tools, ports) go in `local.cfg.example` and are read with
+`diegen.localcfg.load()`. Case parameters go in `config.py`,
 then `plan.py` (checks), the templates and the dashboard.
