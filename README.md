@@ -16,6 +16,22 @@ see [docs/original_scripts_review.md](docs/original_scripts_review.md)).
 
 ## Quick start
 
+**Easiest:** clone once, then use the two scripts in the repo folder.
+
+```bash
+git clone https://github.com/josephrwright/die-compaction-dem
+cd die-compaction-dem
+./start.sh          # Windows: start.bat   - opens the dashboard at http://localhost:8501
+./update.sh         # Windows: update.bat  - pull the latest from GitHub and refresh dependencies
+```
+
+Both scripts keep their own Python environment in `.venv/` (created on first run; needs Python 3.10+).
+`update` stops without changing anything if you have uncommitted edits to tracked files;
+your generated `cases/` and LIGGGHTS output are ignored by git and never touched.
+
+**By hand:**
+
+
 ```bash
 pip install -e ".[dashboard,dev]"
 
