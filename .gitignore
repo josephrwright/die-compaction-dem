@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+# generated cases and LIGGGHTS output
+cases/
+post*/
+restart/
+log.liggghts
+*.restart

@@ -1,0 +1,15 @@
+# Lognormal powder (median 300 um by volume, sigma_g 1.3) compacted under force
+# control: the servo punch follows a 500 N/s ramp up to 30 N (~100 kPa), holds the
+# force for 5 ms (creep), then unloads at 500 N/s.
+case_name: lognormal_force_ramp
+punch: {radius: 0.00992}      # 80 um clearance: smaller than the finest particle
+powder:
+  density: 1540.0
+  target_mass_mg: 300.0
+  size: {kind: lognormal, d50: 300.0e-6, sigma_g: 1.3, basis: volume, n_bins: 9, n_sigma: 2.5}
+compaction:
+  control: force
+  force: {rate: 500.0, vel_max: 0.05, kp: 5.0}
+  end: {kind: max_force, value: 30.0}
+  dwell: {time: 0.005, mode: hold_force}
+  unload: {enabled: true, rate: 500.0}

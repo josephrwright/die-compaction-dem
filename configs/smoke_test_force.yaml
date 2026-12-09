@@ -1,0 +1,19 @@
+# Tiny force-control case to check the servo punch on your build.
+case_name: smoke_test_force
+die: {radius: 0.0025, height: 0.010}
+punch: {radius: 0.0024}
+powder:
+  target_mass_mg: 20.0
+  size: {kind: mono, d50: 300.0e-6}
+fill: {t_relax_min: 0.05, chunk_steps: 2000, max_chunks: 20}
+compaction:
+  control: force
+  force: {rate: 200.0, vel_max: 0.1, kp: 5.0}
+  end: {kind: max_pressure, value: 5.0e4}
+  dwell: {time: 0.002, mode: hold_position}
+  unload: {enabled: true, rate: 200.0}
+output:
+  thermo_every: 2000
+  fill_dump: {every: 5000}
+  compact_dump: {every: 2000, format: custom}
+  mesh_vtk: false

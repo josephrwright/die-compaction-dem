@@ -1,0 +1,15 @@
+# Monosized 300 um powder, displacement control to a maximum punch pressure,
+# dwell, then unload to measure springback (z at which the punch lets go).
+case_name: mono_pressure_unload
+powder:
+  density: 1540.0
+  target_mass_mg: 300.0
+  size: {kind: mono, d50: 300.0e-6}
+material:
+  friction: {particle_particle: 0.5, particle_wall: 0.25}   # lubricated die wall
+compaction:
+  control: displacement
+  displacement: {speed: 0.02}
+  end: {kind: max_pressure, value: 1.0e5}    # 100 kPa
+  dwell: {time: 0.005}
+  unload: {enabled: true, speed: 0.02, residual_fraction: 0.01}

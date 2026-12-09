@@ -1,0 +1,12 @@
+{% set m = cfg.material %}
+fix             m1 all property/global youngsModulus peratomtype {{ m.particle.youngs_modulus|g }} {{ m.wall.youngs_modulus|g }}
+fix             m2 all property/global poissonsRatio peratomtype {{ m.particle.poisson_ratio|g }} {{ m.wall.poisson_ratio|g }}
+# pair matrices: (1,1) particle-particle, (1,2)=(2,1) particle-wall, (2,2) unused wall-wall
+fix             m3 all property/global coefficientRestitution peratomtypepair 2 {{ m.restitution.particle_particle|g }} {{ m.restitution.particle_wall|g }} {{ m.restitution.particle_wall|g }} {{ m.restitution.particle_wall|g }}
+fix             m4 all property/global coefficientFriction peratomtypepair 2 {{ m.friction.particle_particle|g }} {{ m.friction.particle_wall|g }} {{ m.friction.particle_wall|g }} {{ m.friction.particle_wall|g }}
+{% if m.rolling_friction_enabled %}
+fix             m5 all property/global coefficientRollingFriction peratomtypepair 2 {{ m.rolling_friction.particle_particle|g }} {{ m.rolling_friction.particle_wall|g }} {{ m.rolling_friction.particle_wall|g }} {{ m.rolling_friction.particle_wall|g }}
+{% endif %}
+
+pair_style      gran model hertz tangential history{{ rolling }}
+pair_coeff      * *

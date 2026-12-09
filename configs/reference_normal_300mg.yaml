@@ -1,0 +1,36 @@
+# Reproduces the uploaded scripts (reference/original/): 300 mg of ~300 um cellulose,
+# the same 9 size classes and number fractions as psd_bins.py case 'normal',
+# displacement-controlled compaction to relative density 0.70 at 0.05 m/s, 10 ms dwell.
+case_name: reference_normal_300mg
+die: {radius: 0.010, height: 0.040}
+punch: {radius: 0.0098}
+powder:
+  density: 1540.0
+  target_mass_mg: 300.0
+  size:
+    kind: bins
+    basis: number          # psd_bins.py wrote number fractions
+    bins:
+      - {diameter: 3.02164048e-04, fraction: 0.0198098832}
+      - {diameter: 3.01618676e-04, fraction: 0.0571801756}
+      - {diameter: 3.01074596e-04, fraction: 0.1216167187}
+      - {diameter: 3.00531684e-04, fraction: 0.1909150279}
+      - {diameter: 2.99989804e-04, fraction: 0.2215368986}
+      - {diameter: 2.99448822e-04, fraction: 0.1902619549}
+      - {diameter: 2.98908612e-04, fraction: 0.1211813366}
+      - {diameter: 2.98369050e-04, fraction: 0.0573253030}
+      - {diameter: 2.97830038e-04, fraction: 0.0201727015}
+material:
+  particle: {youngs_modulus: 5.0e6, poisson_ratio: 0.45}
+  wall: {youngs_modulus: 5.0e6, poisson_ratio: 0.45}
+  restitution: {particle_particle: 0.5, particle_wall: 0.5}
+  friction: {particle_particle: 0.5, particle_wall: 0.5}
+fill: {t_relax_min: 0.30, v_rest: 1.0e-3, chunk_steps: 5000, max_chunks: 100}
+compaction:
+  control: displacement
+  approach_gap: 0.010
+  displacement: {speed: 0.05}
+  end: {kind: relative_density, value: 0.70}
+  dwell: {time: 0.010}
+output:
+  compact_dump: {every: 200, format: vtk}

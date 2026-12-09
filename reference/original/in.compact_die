@@ -1,0 +1,140 @@
+# LIGGGHTS input script, part 2: compact the settled powder bed with a flat upper punch
+# Reads restart/powder_settled.restart (written by in.powder_fill_die), lowers a flat
+# circular punch (meshes/punch.stl) at constant speed, then holds it for a dwell period.
+# Punch force, punch position and VTK output of particles and meshes are written for ParaView.
+
+#---------------------------------------------------------------
+# User parameters (edit these)
+#---------------------------------------------------------------
+# These four MUST match part 1 (they are not stored in the restart file)
+variable        rhoP        equal 1500.0     # particle density [kg/m^3]
+variable        rP          equal 0.0005     # particle radius [m]
+variable        Ey          equal 5.0e6      # Young's modulus [Pa]
+variable        nu          equal 0.45       # Poisson's ratio
+
+# Compaction settings
+variable        vPunch      equal 0.05       # punch speed [m/s] (DEM-accelerated; quasi-static if << sound speed)
+variable        rdTarget    equal 0.70       # target relative density (solid volume / bed volume)
+variable        gapStart    equal 0.01      # initial gap between punch and top of bed [m]
+variable        tDwell      equal 0.010      # hold time at full compaction [s]
+variable        Rdie        equal 0.010      # die radius [m]
+variable        Rpunch      equal 0.0098     # punch radius [m] (must match make_punch_stl.py)
+variable        nDump       equal 200        # steps between VTK dumps
+
+#---------------------------------------------------------------
+# Initialization and restart
+#---------------------------------------------------------------
+units           si
+atom_modify     map array
+newton          off
+communicate     single vel yes
+
+read_restart    restart/powder_settled.restart
+
+neighbor        0.002 bin
+neigh_modify    delay 0
+
+#---------------------------------------------------------------
+# Material properties (same IDs and values as part 1)
+#---------------------------------------------------------------
+fix             m1 all property/global youngsModulus peratomtype ${Ey}
+fix             m2 all property/global poissonsRatio peratomtype ${nu}
+fix             m3 all property/global coefficientRestitution peratomtypepair 1 0.5
+fix             m4 all property/global coefficientFriction peratomtypepair 1 0.5
+
+pair_style      gran model hertz tangential history
+pair_coeff      * *
+
+#---------------------------------------------------------------
+# Time step (5 % of the Rayleigh time, as in part 1) and gravity
+#---------------------------------------------------------------
+variable        Gs          equal ${Ey}/(2.0*(1.0+${nu}))
+variable        dtRay       equal PI*${rP}/(0.1631*${nu}+0.8766)*sqrt(${rhoP}/${Gs})
+variable        dt          equal 0.05*${dtRay}
+timestep        ${dt}
+fix             gravi all gravity 9.81 vector 0.0 0.0 -1.0
+
+#---------------------------------------------------------------
+# Compaction geometry derived from the restarted bed
+#---------------------------------------------------------------
+variable        nPart       equal count(all)
+variable        Vsolid      equal ${nPart}*4.0/3.0*PI*${rP}^3
+variable        zTop        equal bound(all,zmax)+${rP}                  # top of the settled bed
+variable        zStart      equal ${zTop}+${gapStart}                    # punch starting height
+variable        zFinal      equal ${Vsolid}/(PI*${Rdie}^2*${rdTarget})   # punch height at target density
+variable        stroke      equal ${zStart}-${zFinal}
+variable        nStroke     equal ceil(${stroke}/(${vPunch}*${dt}))
+variable        nDwell      equal round(${tDwell}/${dt})
+
+print           "Bed: ${nPart} particles, top at z = ${zTop} m"
+print           "Punch: start z = ${zStart} m, final z = ${zFinal} m, stroke = ${stroke} m"
+print           "Steps: stroke = ${nStroke}, dwell = ${nDwell}"
+
+if              "${zFinal} >= ${zStart}" then "print 'ERROR: bed is already denser than rdTarget, nothing to compact'" "quit 1"
+if              "${zFinal} < 0.002" then "print 'WARNING: final bed height is less than two particle diameters; consider smaller particles or a lower rdTarget'"
+
+#---------------------------------------------------------------
+# Meshes: die (unchanged from part 1) and upper punch
+#---------------------------------------------------------------
+fix             cad all mesh/surface/stress file meshes/die.stl type 1 scale 1.0
+
+# Punch STL is built at z = 0 with its normal facing down; 'move' places it above the bed
+fix             punch all mesh/surface/stress file meshes/punch.stl type 1 scale 1.0 move 0.0 0.0 ${zStart}
+
+# LIGGGHTS allows only ONE mesh wall/gran fix, so it lists both meshes (die first, as in part 1)
+fix             diewall all wall/gran model hertz tangential history mesh n_meshes 2 meshes cad punch
+
+# Punch motion: constant downward velocity for the stroke
+fix             mv all move/mesh mesh punch linear 0.0 0.0 -${vPunch}
+
+#---------------------------------------------------------------
+# Integration and checks
+#---------------------------------------------------------------
+fix             integr all nve/sphere
+fix             ts_check all check/timestep/gran 1000 0.1 0.1
+
+#---------------------------------------------------------------
+# Output
+#---------------------------------------------------------------
+# Punch position (analytic, stops at zFinal) and total forces on the meshes.
+# f_punch[3] is the z-force the particles exert on the punch (positive = pushing up, i.e. a compressive load on the punch).
+variable        tNow        equal time
+variable        t0          equal ${tNow}
+variable        zRaw        equal ${zStart}-${vPunch}*(time-${t0})
+variable        zp          equal 0.5*(v_zRaw+${zFinal}+abs(v_zRaw-${zFinal}))   # = max(zRaw, zFinal)
+variable        fzPunch     equal f_punch[3]
+variable        fzDie       equal f_cad[3]
+variable        pPunch      equal f_punch[3]/(PI*${Rpunch}^2)    # mean pressure on the punch face [Pa]
+variable        hBed        equal v_zp
+variable        rdNow       equal ${Vsolid}/(PI*${Rdie}^2*v_hBed)  # relative density from punch position
+
+compute         rke all erotate/sphere
+thermo_style    custom step time atoms ke c_rke v_zp v_fzPunch v_pPunch v_rdNow
+thermo          1000
+thermo_modify   lost ignore norm no
+compute_modify  thermo_temp dynamic yes
+
+shell           mkdir -p post_compact
+
+# Time history of punch position and force (plain text, one line every 50 steps)
+fix             hist all print 50 "${zp} ${fzPunch} ${pPunch} ${fzDie} ${rdNow}" file post_compact/punch_force.txt screen no title "# z_punch[m] Fz_punch[N] p_punch[Pa] Fz_die[N] rel_density"
+
+# VTK for ParaView: particles (with per-particle force) and meshes (with element stress)
+dump            dmpp all custom/vtk ${nDump} post_compact/particles_*.vtk id type x y z vx vy vz fx fy fz radius
+dump            dmpm all mesh/gran/VTK ${nDump} post_compact/mesh_*.vtk stress stresscomponents
+
+#---------------------------------------------------------------
+# Run: compaction stroke, then dwell with the punch held fixed
+#---------------------------------------------------------------
+run             ${nStroke}
+
+unfix           mv
+fix             mvhold all move/mesh mesh punch linear 0.0 0.0 0.0
+print           "Stroke complete: punch at z = ${zp} m, Fz = ${fzPunch} N"
+
+run             ${nDwell}
+
+print           "Dwell complete: punch at z = ${zp} m, Fz = ${fzPunch} N, p = ${pPunch} Pa"
+
+shell           mkdir -p restart
+write_restart   restart/powder_compacted.restart
