@@ -46,19 +46,48 @@ class SizeBin:
 
 
 @dataclass
+class MatchConfig:
+    """Hold chosen descriptors of the *discretised* distribution exactly.
+
+    The free shape parameter is solved so the volume span matches `span`, then all
+    diameters are scaled so the `location` descriptor equals `value`. Scaling does
+    not change span, so both hold exactly (to ~1e-10).
+    """
+    location: Optional[str] = None     # None | d50_v | d10_v | d90_v | mean_n (D[1,0]) | D32 (Sauter) | D43 | d50_n
+    value: float = 300e-6              # target for `location` [m]
+    span: Optional[float] = None       # target volume span (d90-d10)/d50; None = leave as is
+    free: Optional[str] = None         # parameter adjusted to hit `span`; None = family default
+
+
+@dataclass
 class SizeConfig:
     # mono       : every particle has diameter `d50`
     # normal     : Gaussian in diameter, mean d50, std `sigma` [m]
     # lognormal  : median d50, geometric std `sigma_g` (>1)
+    # weibull    : Rosin-Rammler, median d50, shape `weibull_k` (larger = narrower)
+    # skewnormal : location d50, scale `sigma` [m], shape `skew_alpha` (>0 = tail to coarse)
+    # uniform    : flat between d50*(1-half_width) and d50*(1+half_width)
+    # bimodal    : two lognormal modes (median d50 and d50*mode_ratio, each sigma_g),
+    #              `coarse_fraction` of the coarse mode (in `basis`)
     # bins       : explicit list in `bins`
+    # measured   : tabulated cumulative distribution in `measured_file` (CSV)
     kind: str = "mono"
-    d50: float = 300e-6            # [m]
-    sigma: float = 2e-6            # normal: std dev of diameter [m]
-    sigma_g: float = 1.3           # lognormal: geometric standard deviation [-]
-    basis: str = "volume"          # does d50/sigma (or bin fractions) describe "volume" (=mass) or "number"?
-    n_bins: int = 9                # size classes used to discretise normal/lognormal
-    n_sigma: float = 3.0           # truncate the continuous distribution at +-n_sigma
+    d50: float = 300e-6            # nominal location [m] (see kinds above)
+    sigma: float = 2e-6            # normal / skewnormal scale [m]
+    sigma_g: float = 1.3           # lognormal / bimodal mode geometric std [-]
+    weibull_k: float = 4.0
+    skew_alpha: float = 4.0
+    half_width: float = 0.2
+    mode_ratio: float = 5.0
+    coarse_fraction: float = 0.5
+    basis: str = "volume"          # do the parameters / bin fractions describe "volume" (=mass) or "number"?
+    n_bins: int = 9                # size classes used to discretise continuous kinds
+    spacing: str = "auto"          # auto | linear | log  (auto: linear for normal/uniform, log otherwise)
+    n_sigma: float = 3.0           # normal/lognormal/bimodal: truncate at +-n_sigma
+    tail: float = 0.001            # weibull/skewnormal/uniform: drop this probability from each tail
     bins: List[SizeBin] = field(default_factory=list)
+    measured_file: Optional[str] = None  # CSV with columns d_um, cum_pct (cumulative undersize, %, in `basis`)
+    match: MatchConfig = field(default_factory=MatchConfig)
 
 
 @dataclass
@@ -93,6 +122,15 @@ class MaterialConfig:
     friction: PairValues = field(default_factory=PairValues)
     rolling_friction_enabled: bool = False
     rolling_friction: PairValues = field(default_factory=lambda: PairValues(0.1, 0.1))
+    cohesion: "CohesionConfig" = field(default_factory=lambda: CohesionConfig())
+
+
+@dataclass
+class CohesionConfig:
+    # LIGGGHTS simplified JKR cohesion: extra attractive normal force = energy_density x contact area,
+    # acting only while particles overlap (no range). sjkr2 uses a different contact-area formula.
+    model: str = "none"                # none | sjkr | sjkr2
+    energy_density: PairValues = field(default_factory=lambda: PairValues(1.0e5, 0.0))   # [J/m^3]
 
 
 # --------------------------------------------------------------------------
@@ -200,6 +238,15 @@ class OutputConfig:
     mesh_vtk_every: int = 200
     history_every: int = 50            # punch_force.txt line interval [steps]
     restart_every: int = 0             # periodic restarts during compaction (0 = off)
+    contacts: "ContactOutput" = field(default_factory=lambda: ContactOutput())
+
+
+@dataclass
+class ContactOutput:
+    # Particle-particle contact forces during compaction (compute pair/gran/local + dump local),
+    # with a matching particle dump (id radius x y z) at the same steps, for force-network analysis.
+    enabled: bool = False
+    every: int = 2000                  # steps between contact snapshots
 
 
 @dataclass

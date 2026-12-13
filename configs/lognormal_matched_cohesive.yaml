@@ -1,0 +1,25 @@
+# Lognormal powder held exactly at Sauter mean 300 um and volume span 0.8, with SJKR cohesion
+# and contact-force snapshots for force-chain analysis (diegen post <case> --contacts).
+case_name: lognormal_matched_cohesive
+die: {radius: 0.006, height: 0.040, dz_max: 0.0015, dr_max: 0.0015}
+punch: {radius: 0.00594, dr_max: 0.0015}
+powder:
+  density: 1540.0
+  target_mass_mg: 300.0
+  size:
+    kind: lognormal
+    basis: volume
+    n_bins: 9
+    match: {location: D32, value: 3.0e-4, span: 0.8}
+material:
+  cohesion: {model: sjkr, energy_density: {particle_particle: 1.0e5, particle_wall: 0.0}}
+compaction:
+  control: displacement
+  displacement: {speed: 0.05}
+  end: {kind: max_pressure, value: 2.0e5}
+  dwell: {time: 0.002}
+  unload: {enabled: true}
+output:
+  compact_dump: {enabled: false}
+  mesh_vtk: false
+  contacts: {enabled: true, every: 5000}

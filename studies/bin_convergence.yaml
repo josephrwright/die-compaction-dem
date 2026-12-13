@@ -1,0 +1,13 @@
+# How many size classes does a continuous distribution need? Same lognormal (volume d50
+# 300 um, span 1.0, held exactly for every bin count) discretised into 2-17 classes.
+name: bin_convergence
+base: _common_12mm.yaml
+set:
+  powder.size.kind: lognormal
+  powder.size.basis: volume
+  powder.size.match.location: d50_v
+  powder.size.match.value: 3.0e-4
+  powder.size.match.span: 1.0
+grid:
+  powder.size.n_bins: [2, 3, 5, 9, 17]
+replicates: 3

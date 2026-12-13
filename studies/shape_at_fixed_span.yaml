@@ -1,0 +1,19 @@
+# Is span enough? Distributions of different shape with identical volume d50 (300 um) and
+# identical span (0.6): only the shape (skewness, tails, modality) differs.
+name: shape_at_fixed_span
+base: _common_12mm.yaml
+set:
+  powder.size.basis: volume
+  powder.size.n_bins: 9
+  powder.size.match.location: d50_v
+  powder.size.match.value: 3.0e-4
+  powder.size.match.span: 0.6
+cases:
+  - {name: normal,     set: {powder.size.kind: normal, powder.size.sigma: 6.0e-5}}
+  - {name: lognormal,  set: {powder.size.kind: lognormal}}
+  - {name: weibull,    set: {powder.size.kind: weibull}}
+  - {name: skew_pos,   set: {powder.size.kind: skewnormal, powder.size.skew_alpha: 4.0, powder.size.sigma: 6.0e-5}}
+  - {name: skew_neg,   set: {powder.size.kind: skewnormal, powder.size.skew_alpha: -4.0, powder.size.sigma: 6.0e-5}}
+  - {name: uniform,    set: {powder.size.kind: uniform}}
+  - {name: bimodal,    set: {powder.size.kind: bimodal, powder.size.sigma_g: 1.15, powder.size.coarse_fraction: 0.5}}
+replicates: 3

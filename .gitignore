@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 # generated cases and LIGGGHTS output
 cases/
+studies/*/
 post*/
 restart/
 log.liggghts

@@ -48,6 +48,16 @@ class Seeds:
     insertion: int
 
 
+def _contact_opts(cfg: CaseConfig) -> str:
+    """Extra pair_style / wall/gran keywords: cohesion and rolling friction."""
+    out = ""
+    if cfg.material.cohesion.model != "none":
+        out += f" cohesion {cfg.material.cohesion.model}"
+    if cfg.material.rolling_friction_enabled:
+        out += " rolling_friction epsd2"
+    return out
+
+
 def _env() -> jinja2.Environment:
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(str(TEMPLATE_DIR)),
@@ -76,7 +86,7 @@ def render(cfg: CaseConfig, plan: CasePlan | None = None) -> Dict[str, str]:
         cfg=cfg, plan=plan, ps=ps, seeds=seeds, version=__version__,
         volume_limit=min(1e-12, 0.01 * v_min),
         box_str=" ".join(f"{b:.6g}" for b in plan.box),
-        rolling=" rolling_friction epsd2" if cfg.material.rolling_friction_enabled else "",
+        contact_opts=_contact_opts(cfg),
         n_dwell=max(0, round(cfg.compaction.dwell.time / plan.dt)),
         dwell_mode=dwell_mode,
     )

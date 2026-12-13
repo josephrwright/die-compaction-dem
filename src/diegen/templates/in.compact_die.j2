@@ -51,6 +51,7 @@ fix             gravi all gravity {{ cfg.numerics.gravity|g }} vector 0.0 0.0 -1
 # Geometry of the restarted bed
 #---------------------------------------------------------------
 variable        tNow        equal time
+variable        stepNow     equal step
 variable        nPart       equal count(all)
 variable        mBed        equal mass(all)
 variable        Vsolid      equal ${mBed}/${rho}                  # solid volume (single density)
@@ -111,7 +112,7 @@ fix             punch all mesh/surface/stress/servo file meshes/punch.stl type 2
 {% endif %}
 
 # One wall/gran fix lists both meshes. New ID so part 1's single-mesh wall state is not restored into it.
-fix             cwalls all wall/gran model hertz tangential history{{ rolling }} mesh n_meshes 2 meshes cad punch
+fix             cwalls all wall/gran model hertz tangential history{{ contact_opts }} mesh n_meshes 2 meshes cad punch
 
 {% if disp %}
 variable        vLoad       equal {{ cc.displacement.speed|g }}
@@ -146,8 +147,8 @@ thermo_modify   lost ignore norm no
 compute_modify  thermo_temp dynamic yes
 
 shell           mkdir -p post_compact
-fix             hist all print {{ cfg.output.history_every }} "${tNow} ${zPunch} ${Fz} ${pPunch} ${FzDie} ${rd} ${zBedTop}{% if not disp %} ${Fset}{% endif %}" &
-                file post_compact/punch_force.txt screen no title "# time[s] z_punch[m] Fz_punch[N] p_punch[Pa] Fz_die[N] rel_density z_bed_top[m]{% if not disp %} F_target[N]{% endif %}"
+fix             hist all print {{ cfg.output.history_every }} "${stepNow} ${tNow} ${zPunch} ${Fz} ${pPunch} ${FzDie} ${rd} ${zBedTop}{% if not disp %} ${Fset}{% endif %}" &
+                file post_compact/punch_force.txt screen no title "# step time[s] z_punch[m] Fz_punch[N] p_punch[Pa] Fz_die[N] rel_density z_bed_top[m]{% if not disp %} F_target[N]{% endif %}"
 
 {% if cfg.output.compact_dump.enabled %}
 {% if cfg.output.compact_dump.format == "vtk" %}
@@ -158,6 +159,14 @@ dump            dmpp all custom {{ cfg.output.compact_dump.every }} post_compact
 {% endif %}
 {% if cfg.output.mesh_vtk %}
 dump            dmpm all mesh/gran/VTK {{ cfg.output.mesh_vtk_every }} post_compact/mesh_*.vtk stress stresscomponents
+{% endif %}
+{% if cfg.output.contacts.enabled %}
+# Contact network for force-chain analysis (diegen post contacts). Columns of contacts_*.local:
+#  1-6 x_i y_i z_i x_j y_j z_j | 7-9 id_i id_j periodic | 10-12 force on i | 13-15 normal force | 16 contact area | 17 overlap
+compute         cpairs all pair/gran/local pos id force force_normal contactArea delta
+dump            dcon all local {{ cfg.output.contacts.every }} post_compact/contacts_*.local {% for k in range(1, 18) %}c_cpairs[{{ k }}] {% endfor %}
+
+dump            dconp all custom {{ cfg.output.contacts.every }} post_compact/cparticles_*.liggghts id type radius x y z
 {% endif %}
 shell           mkdir -p restart
 {% if cfg.output.restart_every > 0 %}

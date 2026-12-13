@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "diegen"
-version = "0.1.0"
+version = "0.2.0"
 description = "Generate LIGGGHTS input files for DEM die filling and die compaction of powders"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["jinja2>=3", "pyyaml>=6"]
+dependencies = ["jinja2>=3", "pyyaml>=6", "numpy>=1.23"]
 
 [project.optional-dependencies]
 dashboard = ["dash>=2.16,<5", "plotly>=5", "waitress>=2"]

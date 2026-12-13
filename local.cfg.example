@@ -16,3 +16,8 @@ PYTHON=
 # Dashboard address. Use HOST=0.0.0.0 to reach it from other machines on your network.
 PORT=8501
 HOST=127.0.0.1
+
+# LIGGGHTS executable and MPI ranks per case, used by the run_all.sh script of a sweep
+# (diegen sweep). Examples: LIGGGHTS=lmp_auto  or  LIGGGHTS=/home/you/LIGGGHTS-PUBLIC/src/lmp_auto
+LIGGGHTS=lmp
+MPI_RANKS=1

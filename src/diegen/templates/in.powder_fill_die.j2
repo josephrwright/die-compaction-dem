@@ -48,7 +48,7 @@ fix             gravi all gravity {{ cfg.numerics.gravity|g }} vector 0.0 0.0 -1
 # Die (radius {{ (cfg.die.radius*1e3)|f(3) }} mm, height {{ (cfg.die.height*1e3)|f(3) }} mm, bottom punch at z = 0)
 #---------------------------------------------------------------
 fix             cad all mesh/surface/stress file meshes/die.stl type 2 scale 1.0
-fix             walls all wall/gran model hertz tangential history{{ rolling }} mesh n_meshes 1 meshes cad
+fix             walls all wall/gran model hertz tangential history{{ contact_opts }} mesh n_meshes 1 meshes cad
 
 #---------------------------------------------------------------
 # Particle templates (coarse -> fine) and size distribution

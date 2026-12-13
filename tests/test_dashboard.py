@@ -68,9 +68,9 @@ def test_psd_cumulative_reaches_100():
         plan = make_plan(CaseConfig.load(path))
         for basis in ("volume", "number"):
             fig = F.psd_figure(plan, basis)
-            cum = fig.data[1].y
+            cum = fig.data[2].y
             assert cum[0] == 0 and math.isclose(cum[-1], 100.0, rel_tol=1e-9)
-            assert fig.data[1].yaxis == "y2"
+            assert fig.data[2].yaxis == "y2"
 
 
 def test_micrograph_particles_do_not_overlap():
@@ -90,3 +90,15 @@ def test_micrograph_sizes_follow_number_distribution():
     ds = F.sample_diameters(plan, 20000, random.Random(0))
     mean = sum(ds) / len(ds)
     assert abs(mean - plan.powder.d_mean_n) / plan.powder.d_mean_n < 0.03
+
+
+def test_psd_log_axis_shapes_use_data_coordinates():
+    """On a log axis, vertical marker lines are in data units and annotations in log10 units."""
+    cfg = CaseConfig.load(APP_DIR.parent / "configs" / "lognormal_matched_cohesive.yaml")
+    cfg.powder.size.kind = "bimodal"
+    plan = make_plan(cfg)
+    fig = F.psd_figure(plan, "volume")
+    assert fig.layout.xaxis.type == "log"
+    d50 = plan.powder.d50_v * 1e6
+    assert any(abs(sh.x0 - d50) < 1e-9 for sh in fig.layout.shapes)
+    assert any(abs(an.x - math.log10(d50)) < 1e-9 for an in fig.layout.annotations)

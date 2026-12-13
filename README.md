@@ -71,10 +71,27 @@ Run LIGGGHTS with `-in file`, not `< file`: the settle and end-condition loops u
 | **End condition** | `thickness` (punch face height), `relative_density`, `max_pressure` (mean punch pressure), `max_force` |
 | **Dwell** | hold time; in force control `hold_position` (servo frozen) or `hold_force` (constant load, creep) |
 | **Unloading** | optional: retract at a set speed (displacement) or ramp the force down (force); the punch release height gives springback |
-| **Powder** | target mass and true density; `mono`, `normal`, `lognormal` (volume- or number-based d50/σ) or explicit `bins` |
-| **Contact** | Hertz + tangential history; separate particle-particle and particle-wall friction and restitution (walls are atom type 2); optional rolling friction (epsd2) |
-| **Output** | thermo interval; particle dumps for fill and compaction (text `custom` or `vtk`) and their fields; mesh VTK with wall stresses; punch force/position history; periodic restarts |
+| **Powder** | target mass, true density, and a size distribution: `mono`, `normal`, `lognormal`, `weibull`, `skewnormal`, `uniform`, `bimodal`, explicit `bins`, or a `measured` cumulative curve (CSV). Any location descriptor (d10/d50/d90, D[1,0], D[3,2], D[4,3]) and the span can be **held exactly** while the shape or the number of classes changes |
+| **Contact** | Hertz + tangential history; separate particle-particle and particle-wall friction and restitution (walls are atom type 2); optional rolling friction (epsd2); optional **cohesion** (SJKR / SJKR2) |
+| **Output** | thermo interval; particle dumps for fill and compaction (text `custom` or `vtk`) and their fields; mesh VTK with wall stresses; punch force/position history; periodic restarts; **contact-force snapshots** for force-chain analysis |
 | **Numerics** | time step as a fraction of the Rayleigh time of the **smallest** particle; neighbor skin as a multiple of r_min |
+
+## Studies, sweeps and post-processing
+
+```bash
+diegen sweep studies/which_mean.yaml --check      # list the cases, particle counts and cost
+diegen sweep studies/which_mean.yaml              # write studies/which_mean/ (+ manifest.csv, run_all.sh)
+cd studies/which_mean && ./run_all.sh -j 4        # run them (LIGGGHTS, MPI_RANKS from local.cfg)
+diegen post studies/which_mean --rc-ref "variant=lognormal"   # tables + report.html
+```
+
+A sweep combines a base config with overrides, named variants, a grid and replicates. A variant
+can be the **monosized equivalent** of another, sized by any of its means. `diegen post` computes,
+for each run, pressure at set relative densities, Kawakita and Heckel parameters, and springback.
+It averages over replicates and computes relative compressibility (RC) against a reference. With
+`--contacts` it also analyses the force network: coordination and load share by size class, the
+strong network, fabric, and force chains. Details and the example studies are in
+[docs/studies.md](docs/studies.md).
 
 Every field, its units and its default are in [`src/diegen/config.py`](src/diegen/config.py).
 A config only needs the values you change. `diegen new my_case.yaml` writes a full default.
@@ -86,6 +103,7 @@ A config only needs the values you change. `diegen new my_case.yaml` writes a fu
 | `reference_normal_300mg.yaml` | The uploaded case: same 9 size classes, 300 mg, displacement to relative density 0.70 |
 | `mono_pressure_unload.yaml` | Monosized, displacement to 100 kPa, dwell, unload (springback), lower die-wall friction |
 | `lognormal_force_ramp.yaml` | Lognormal powder, servo ramp at 500 N/s to 30 N, creep dwell, unloading |
+| `lognormal_matched_cohesive.yaml` | Lognormal held at D32 = 300 µm and span 0.8, SJKR cohesion, contact snapshots |
 | `smoke_test.yaml`, `smoke_test_force.yaml` | ~900 particles in a small die: **run these first** to check the scripts on your LIGGGHTS build |
 
 ## Checks done before anything is written
@@ -118,7 +136,10 @@ Run the smoke-test configs on your build before production runs.
 
 ```
 app/dashboard.py          Dash dashboard (figures in app/figures.py)
-src/diegen/               config, PSD, meshes, checks, templates (Jinja2), CLI, local settings
+src/diegen/               config, PSD families + matching, meshes, checks, templates (Jinja2), CLI,
+                          sweeps, local settings
+src/diegen/post/          post-processing: compressibility metrics, RC, contact network / force chains
+studies/                  example sweep files
 scripts/                  helpers shared by start/update (.sh and .bat)
 configs/                  example cases
 reference/original/       the hand-written scripts and die mesh this project started from

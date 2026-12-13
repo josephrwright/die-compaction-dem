@@ -16,3 +16,5 @@ jobs:
       - run: pytest -q
       - name: generate every example case
         run: for f in configs/*.yaml; do diegen generate "$f" -o "cases/$(basename "$f" .yaml)"; done
+      - name: expand every example study
+        run: for f in studies/[!_]*.yaml; do diegen sweep "$f" --check > /dev/null; done

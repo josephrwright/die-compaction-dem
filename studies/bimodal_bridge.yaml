@@ -1,0 +1,17 @@
+# From binary mixture to unimodal: two lognormal modes 5:1 apart (as in the 5:1 binary
+# mixtures of the manuscript), 50 mass% coarse, with mode width growing from nearly
+# monosized modes (sigma_g 1.02 ~ binary) until they merge. Sauter mean fixed at 300 um.
+name: bimodal_bridge
+base: _common_12mm.yaml
+set:
+  powder.size.kind: bimodal
+  powder.size.basis: volume
+  powder.size.mode_ratio: 5.0
+  powder.size.coarse_fraction: 0.5
+  powder.size.n_bins: 24
+  powder.size.n_sigma: 2.0
+  powder.size.match.location: D32
+  powder.size.match.value: 3.0e-4
+grid:
+  powder.size.sigma_g: [1.02, 1.08, 1.15, 1.25, 1.4]
+replicates: 3

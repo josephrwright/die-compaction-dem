@@ -80,6 +80,14 @@ def make_plan(cfg: CaseConfig) -> CasePlan:
     elif cfg.numerics.dt_fraction > 0.1:
         warnings.append("dt is above 10 % of the Rayleigh time; fix check/timestep/gran will warn.")
 
+    coh = cfg.material.cohesion
+    if coh.model not in ("none", "sjkr", "sjkr2"):
+        errors.append("material.cohesion.model must be none, sjkr or sjkr2.")
+    elif coh.model != "none" and min(coh.energy_density.particle_particle, coh.energy_density.particle_wall) < 0:
+        errors.append("Cohesion energy densities must be >= 0.")
+    if cfg.output.contacts.enabled and cfg.output.contacts.every < 1:
+        errors.append("output.contacts.every must be >= 1.")
+
     # ---- fill region ------------------------------------------------------
     fill_r = R - ps.r_max - cfg.fill.radial_clearance
     if fill_r <= ps.r_max:
@@ -114,6 +122,9 @@ def make_plan(cfg: CaseConfig) -> CasePlan:
     ratio = 2 * R / ps.d_max
     if ratio < 10:
         warnings.append(f"Die/particle diameter ratio is only {ratio:.1f}; strong wall effects expected.")
+    if ps.d_max / ps.d_min > 20:
+        warnings.append(f"Largest/smallest particle ratio is {ps.d_max/ps.d_min:.0f}: the time step is set by the "
+                        "fines, so this case is expensive; check the lower truncation of the distribution.")
 
     # ---- compaction -------------------------------------------------------
     cc = cfg.compaction
@@ -140,6 +151,11 @@ def make_plan(cfg: CaseConfig) -> CasePlan:
     else:
         errors.append(f"Unknown end condition {end.kind!r}.")
 
+    h_dense = ps.solid_volume / (math.pi * R ** 2 * 0.8)     # bed height at relative density 0.8
+    if h_dense < 5 * ps.d_max:
+        warnings.append(f"At relative density 0.8 the bed is only {h_dense/ps.d_max:.1f} largest-particle diameters "
+                        "thick: the largest particles span much of the compact (finite-size effect). "
+                        "Increase the mass or use smaller particles to compare with bulk behaviour.")
     if z_final is not None:
         if z_final < min_th:
             warnings.append(f"Final thickness {z_final*1e3:.3f} mm is below the safety floor "

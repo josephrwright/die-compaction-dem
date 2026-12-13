@@ -14,6 +14,7 @@ import plotly.graph_objects as go
 from diegen.config import CaseConfig
 from diegen.generate import mesh_triangles
 from diegen.plan import CasePlan
+from diegen.psd import sample_diameters as _psd_sample
 
 # Reference categorical slots 1-3 (validated together) + neutrals
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -80,24 +81,15 @@ def die_figure(cfg: CaseConfig, plan: CasePlan, height: int = 520) -> go.Figure:
 # --------------------------------------------------------------------------
 # PSD histogram with cumulative curve
 # --------------------------------------------------------------------------
-def class_edges(diams: List[float]) -> List[float]:
-    """Bin edges around sorted class diameters (midpoints; ends mirrored). Mono -> +-2 %."""
-    d = sorted(diams)
-    if len(d) == 1:
-        return [d[0] * 0.98, d[0] * 1.02]
-    mids = [0.5 * (a + b) for a, b in zip(d, d[1:])]
-    lo = max(d[0] - (mids[0] - d[0]), d[0] * 0.5)
-    hi = d[-1] + (d[-1] - mids[-1])
-    return [lo] + mids + [hi]
-
-
 def psd_figure(plan: CasePlan, basis: str = "volume", height: int = 520) -> go.Figure:
     ps = plan.powder
     cls = sorted(ps.classes, key=lambda c: c.diameter)
     d_um = [c.diameter * 1e6 for c in cls]
-    edges = [e * 1e6 for e in class_edges([c.diameter for c in cls])]
-    widths = [b - a for a, b in zip(edges, edges[1:])]
-    centers = [0.5 * (a + b) for a, b in zip(edges, edges[1:])]
+    lo = [(c.lo if c.hi > c.lo else c.diameter * 0.98) * 1e6 for c in cls]
+    hi = [(c.hi if c.hi > c.lo else c.diameter * 1.02) * 1e6 for c in cls]
+    edges = [lo[0]] + hi
+    widths = [b - a for a, b in zip(lo, hi)]
+    centers = [0.5 * (a + b) for a, b in zip(lo, hi)]
     frac = [100 * (c.mass_fraction if basis == "volume" else c.number_fraction) for c in cls]
     counts = [ps.n_particles * c.number_fraction for c in cls]
     cum = [0.0]
@@ -105,11 +97,26 @@ def psd_figure(plan: CasePlan, basis: str = "volume", height: int = 520) -> go.F
         cum.append(cum[-1] + f)
     basis_word = "volume" if basis == "volume" else "number"
 
+    log_x = edges[-1] / edges[0] > 4
     fig = go.Figure()
-    fig.add_trace(go.Bar(
-        x=centers, y=frac, width=[w * 0.92 for w in widths], name=f"Frequency (% by {basis_word})",
-        marker=dict(color=BLUE, line=dict(width=0), cornerradius=4),
-        customdata=list(zip(d_um, counts, [e for e in edges[:-1]], [e for e in edges[1:]])),
+    # bars as filled rectangles in data coordinates (correct on linear and log axes),
+    # with a small gap and an invisible hover marker at each bar centre
+    xs, ys = [], []
+    for a, b, f in zip(lo, hi, frac):
+        if log_x:
+            g = (b / a) ** 0.04
+            a2, b2 = a * g, b / g
+        else:
+            g = 0.04 * (b - a)
+            a2, b2 = a + g, b - g
+        xs += [a2, a2, b2, b2, a2, None]
+        ys += [0, f, f, 0, 0, None]
+    fig.add_trace(go.Scatter(x=xs, y=ys, fill="toself", fillcolor=BLUE, mode="lines", line=dict(width=0),
+                             name=f"Frequency (% by {basis_word})", hoverinfo="skip"))
+    mids = [math.sqrt(a * b) if log_x else 0.5 * (a + b) for a, b in zip(lo, hi)]
+    fig.add_trace(go.Scatter(
+        x=mids, y=frac, mode="markers", marker=dict(size=14, opacity=0), showlegend=False,
+        customdata=list(zip(d_um, counts, lo, hi)),
         hovertemplate=("d = %{customdata[0]:.1f} µm (%{customdata[2]:.1f}–%{customdata[3]:.1f})<br>"
                        f"%{{y:.2f}} % by {basis_word}<br>~%{{customdata[1]:,.0f}} particles<extra></extra>"),
     ))
@@ -118,21 +125,22 @@ def psd_figure(plan: CasePlan, basis: str = "volume", height: int = 520) -> go.F
         line=dict(color=ORANGE, width=2), marker=dict(size=8, color=ORANGE, line=dict(color="white", width=2)),
         hovertemplate="%{y:.1f} % finer than %{x:.1f} µm<extra></extra>",
     ))
-    # d10/d50/d90 markers (volume basis only: that is how they are defined here)
     if basis == "volume":
         for q, d in (("d10", ps.d10_v), ("d50", ps.d50_v), ("d90", ps.d90_v)):
-            fig.add_vline(x=d * 1e6, line=dict(color=INK2, width=1, dash="dot"))
-            fig.add_annotation(x=d * 1e6, y=1.0, yref="paper", text=q, showarrow=False, yanchor="bottom",
-                               font=dict(size=11, color=INK2))
+            xv = d * 1e6
+            fig.add_shape(type="line", x0=xv, x1=xv, y0=0, y1=1, yref="paper",
+                          line=dict(color=INK2, width=1, dash="dot"))
+            fig.add_annotation(x=math.log10(xv) if log_x else xv, y=1.0, yref="paper", text=q, showarrow=False,
+                               yanchor="bottom", font=dict(size=11, color=INK2))
     _base_layout(fig, height)
     fmax = max(frac) if frac else 1
     fig.update_layout(
         title=dict(text="Particle size distribution", x=0, font=dict(size=14)),
-        bargap=0, showlegend=True, legend=dict(orientation="h", y=-0.18, x=0),
+        showlegend=True, legend=dict(orientation="h", y=-0.18, x=0),
         xaxis=dict(title="Diameter [µm]", showgrid=False, linecolor=GREY, ticks="outside", tickcolor=GREY,
-                   type="log" if (edges[-1] / edges[0] > 4) else "linear"),
+                   type="log" if log_x else "linear"),
         yaxis=dict(title=f"Frequency [% by {basis_word}]", gridcolor=GRID, zeroline=False,
-                   range=[0, fmax * 1.15], rangemode="tozero"),
+                   range=[0, fmax * 1.15]),
         yaxis2=dict(title="Cumulative [%]", overlaying="y", side="right", range=[0, 105], showgrid=False,
                     zeroline=False, tickvals=[0, 25, 50, 75, 100]),
         hovermode="closest", margin=dict(l=10, r=10, t=50, b=10),
@@ -145,13 +153,7 @@ def psd_figure(plan: CasePlan, basis: str = "volume", height: int = 520) -> go.F
 # --------------------------------------------------------------------------
 def sample_diameters(plan: CasePlan, n: int, rng: random.Random) -> List[float]:
     """Draw n diameters by number fraction, spread uniformly within each class's bin."""
-    cls = sorted(plan.powder.classes, key=lambda c: c.diameter)
-    edges = class_edges([c.diameter for c in cls])
-    if len(cls) == 1:
-        return [cls[0].diameter] * n
-    weights = [c.number_fraction for c in cls]
-    picks = rng.choices(range(len(cls)), weights=weights, k=n)
-    return [rng.uniform(edges[i], edges[i + 1]) for i in picks]
+    return _psd_sample(plan.powder.classes, n, rng)
 
 
 def place_particles(diams: List[float], coverage: float, rng: random.Random,

@@ -1,0 +1,25 @@
+# Shared base for the example studies: 12 mm die (as in the manuscript), 1 g of powder so the
+# compact is several large-particle diameters thick, elastic non-cohesive spheres (E = 5 GPa,
+# friction 0.3), compaction to a 50 MPa punch pressure. Sweep files override from here.
+case_name: base_12mm
+die: {radius: 0.006, height: 0.040, dz_max: 0.0015, dr_max: 0.0015}
+punch: {radius: 0.00594, dr_max: 0.0015}
+powder: {density: 1540.0, target_mass_mg: 1000.0, size: {kind: mono, d50: 3.0e-4}}
+material:
+  particle: {youngs_modulus: 5.0e9, poisson_ratio: 0.3}
+  wall: {youngs_modulus: 2.0e11, poisson_ratio: 0.3}
+  friction: {particle_particle: 0.3, particle_wall: 0.3}
+  restitution: {particle_particle: 0.5, particle_wall: 0.5}
+fill: {t_relax_min: 0.05, insertion_packing: 0.32}   # the at-rest check extends settling as needed
+compaction:
+  control: displacement
+  displacement: {speed: 0.05}
+  end: {kind: max_pressure, value: 5.0e7}
+  dwell: {time: 0.0}
+  unload: {enabled: true, speed: 0.05}
+output:
+  thermo_every: 5000
+  fill_dump: {enabled: false}
+  compact_dump: {enabled: false}
+  mesh_vtk: false
+  history_every: 100

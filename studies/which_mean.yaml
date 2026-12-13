@@ -1,0 +1,16 @@
+# Which mean diameter makes a monosized powder stand in for a distribution?
+# One lognormal powder (volume span 1.0, Sauter mean 300 um) against monosized powders whose
+# diameter equals each candidate mean of that lognormal - computed exactly by the sweep.
+#   diegen sweep studies/which_mean.yaml
+#   (run)  then  diegen post studies/which_mean --rc-ref "variant=lognormal" --rc-by rep
+name: which_mean
+base: _common_12mm.yaml
+cases:
+  - name: lognormal
+    set: {powder.size.kind: lognormal, powder.size.basis: volume, powder.size.n_bins: 9,
+          powder.size.match.location: D32, powder.size.match.value: 3.0e-4, powder.size.match.span: 1.0}
+  - {name: mono_mean_n, equivalent: {of: lognormal, by: mean_n}}
+  - {name: mono_D32,    equivalent: {of: lognormal, by: D32}}
+  - {name: mono_D43,    equivalent: {of: lognormal, by: D43}}
+  - {name: mono_d50v,   equivalent: {of: lognormal, by: d50_v}}
+replicates: 3
